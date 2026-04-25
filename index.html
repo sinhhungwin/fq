@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f6f2">
+    <title>Optical FAQ Templates</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>FAQ Templates</h1>
+          <p>Search, copy, and manage shop replies.</p>
+        </div>
+        <div class="actions">
+          <button id="themeToggle" class="icon-button" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+          <button id="editToggle" class="secondary-button" type="button">Edit Mode</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="search-panel" aria-label="Search templates">
+          <div class="search-row">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="searchInput" type="search" placeholder="Search title, tag, or message..." autocomplete="off" spellcheck="false">
+            <kbd>/</kbd>
+          </div>
+          <div id="activeFilters" class="active-filters" aria-live="polite"></div>
+        </section>
+
+        <section id="editPanel" class="edit-panel" aria-label="Template editor" hidden>
+          <form id="templateForm">
+            <input id="templateId" type="hidden">
+            <div class="form-grid">
+              <label>
+                Title
+                <input id="titleInput" type="text" required maxlength="80" placeholder="Lens replacement">
+              </label>
+              <label>
+                Tags
+                <input id="tagsInput" type="text" placeholder="price, lens, quote">
+              </label>
+            </div>
+            <label>
+              Message
+              <textarea id="contentInput" required rows="5" placeholder="Hi! Thanks for contacting us..."></textarea>
+            </label>
+            <div class="form-actions">
+              <button id="copyJson" class="secondary-button" type="button">Copy JSON</button>
+              <button id="cancelEdit" class="secondary-button" type="button">Clear</button>
+              <button class="primary-button" type="submit">Save Template</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="recentSection" class="section-block" aria-label="Recently used templates" hidden>
+          <div class="section-heading">
+            <h2>Recent</h2>
+            <button id="clearRecent" class="text-button" type="button">Clear</button>
+          </div>
+          <div id="recentList" class="template-grid"></div>
+        </section>
+
+        <section class="section-block" aria-label="All templates">
+          <div class="section-heading">
+            <h2 id="resultCount">Templates</h2>
+            <button id="addTemplate" class="primary-button edit-only" type="button" hidden>Add New</button>
+          </div>
+          <div id="templateList" class="template-grid" aria-live="polite"></div>
+          <p id="emptyState" class="empty-state" hidden>No templates found.</p>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
