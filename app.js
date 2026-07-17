@@ -1,5 +1,3 @@
-const STORAGE_KEY = "opticalFaqTemplates";
-const CACHE_KEY = "opticalFaqTemplateCache";
 const RECENT_KEY = "opticalFaqRecent";
 const THEME_KEY = "opticalFaqTheme";
 const MAX_RECENT = 5;
@@ -10,6 +8,8 @@ const state = {
   activeTag: "",
   editMode: false,
   recentIds: [],
+  user: null,
+  loading: true,
 };
 
 const els = {
@@ -33,36 +33,70 @@ const els = {
   cancelEdit: document.querySelector("#cancelEdit"),
   clearRecent: document.querySelector("#clearRecent"),
   themeToggle: document.querySelector("#themeToggle"),
+  authButton: document.querySelector("#authButton"),
+  authDialog: document.querySelector("#authDialog"),
+  authForm: document.querySelector("#authForm"),
+  emailInput: document.querySelector("#emailInput"),
+  passwordInput: document.querySelector("#passwordInput"),
+  cancelAuth: document.querySelector("#cancelAuth"),
 };
+
+let db;
 
 document.addEventListener("DOMContentLoaded", init);
 
 async function init() {
   applyTheme(localStorage.getItem(THEME_KEY) || "light");
   state.recentIds = readJson(RECENT_KEY, []);
-  state.templates = await loadTemplates();
   bindEvents();
-  render();
+
+  const config = window.APP_CONFIG;
+  const isConfigured =
+    config?.supabaseUrl?.startsWith("https://") &&
+    !config.supabaseUrl.includes("YOUR_PROJECT_ID") &&
+    config?.supabasePublishableKey &&
+    !config.supabasePublishableKey.includes("YOUR_PUBLISHABLE");
+
+  if (!isConfigured || !window.supabase?.createClient) {
+    state.loading = false;
+    render();
+    showToast("Missing Supabase config");
+    return;
+  }
+
+  db = window.supabase.createClient(
+    config.supabaseUrl,
+    config.supabasePublishableKey
+  );
+
+  const { data } = await db.auth.getSession();
+  state.user = data.session?.user || null;
+  db.auth.onAuthStateChange((_event, session) => {
+    state.user = session?.user || null;
+    if (!state.user) closeEditMode();
+    renderAuth();
+  });
+
+  await loadTemplates();
   els.search.focus();
 }
 
 async function loadTemplates() {
-  const saved = readJson(STORAGE_KEY, null);
-  if (Array.isArray(saved)) return normalizeTemplates(saved);
+  state.loading = true;
+  renderResults();
+  const { data, error } = await db
+    .from("faq_templates")
+    .select("id,title,tags,content")
+    .order("id", { ascending: false });
 
-  try {
-    const response = await fetch("faq.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not load faq.json");
-    const data = await response.json();
-    const templates = normalizeTemplates(data);
-    saveJson(CACHE_KEY, templates.map(({ id, title, tags, content }) => ({ id, title, tags, content })));
-    return templates;
-  } catch (error) {
-    const cached = readJson(CACHE_KEY, null);
-    if (Array.isArray(cached)) return normalizeTemplates(cached);
-    showToast("Run with a local server to load faq.json");
-    return [];
+  state.loading = false;
+  if (error) {
+    state.templates = [];
+    showToast(`Load failed: ${error.message}`);
+  } else {
+    state.templates = normalizeTemplates(data || []);
   }
+  render();
 }
 
 function bindEvents() {
@@ -72,16 +106,13 @@ function bindEvents() {
   });
 
   document.addEventListener("keydown", (event) => {
-    const target = event.target;
-    const isTyping = target.matches("input, textarea");
-
+    const isTyping = event.target.matches("input, textarea");
     if (event.key === "/" && !isTyping) {
       event.preventDefault();
       els.search.focus();
       els.search.select();
     }
-
-    if (event.key === "Enter" && target === els.search) {
+    if (event.key === "Enter" && event.target === els.search) {
       const first = getFilteredTemplates()[0];
       if (first) copyTemplate(first.id);
     }
@@ -89,65 +120,120 @@ function bindEvents() {
 
   els.templateList.addEventListener("click", handleListClick);
   els.recentList.addEventListener("click", handleListClick);
-
-  els.editToggle.addEventListener("click", () => {
-    state.editMode = !state.editMode;
-    els.editPanel.hidden = !state.editMode;
-    els.addTemplate.hidden = !state.editMode;
-    els.editToggle.textContent = state.editMode ? "Done Editing" : "Edit Mode";
-    if (!state.editMode) clearForm();
-    renderResults();
-  });
-
+  els.editToggle.addEventListener("click", toggleEditMode);
   els.addTemplate.addEventListener("click", () => {
     clearForm();
     els.titleInput.focus();
   });
-
   els.copyJson.addEventListener("click", copyTemplatesJson);
   els.cancelEdit.addEventListener("click", clearForm);
   els.clearRecent.addEventListener("click", () => {
     state.recentIds = [];
-    saveJson(RECENT_KEY, state.recentIds);
+    saveJson(RECENT_KEY, []);
     renderRecent();
   });
-
-  els.templateForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    saveTemplateFromForm();
-  });
-
+  els.templateForm.addEventListener("submit", saveTemplateFromForm);
   els.themeToggle.addEventListener("click", () => {
-    const nextTheme = document.documentElement.classList.contains("dark") ? "light" : "dark";
-    applyTheme(nextTheme);
-    localStorage.setItem(THEME_KEY, nextTheme);
+    const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+    applyTheme(next);
+    localStorage.setItem(THEME_KEY, next);
   });
+  els.authButton.addEventListener("click", handleAuthButton);
+  els.cancelAuth.addEventListener("click", () => els.authDialog.close());
+  els.authForm.addEventListener("submit", signIn);
+}
+
+async function handleAuthButton() {
+  if (!db) {
+    showToast("Configure Supabase first");
+    return;
+  }
+  if (state.user) {
+    const { error } = await db.auth.signOut({ scope: "local" });
+    showToast(error ? error.message : "Signed out");
+    return;
+  }
+  els.authDialog.showModal();
+  els.emailInput.focus();
+}
+
+async function signIn(event) {
+  event.preventDefault();
+  if (!db) {
+    showToast("Configure Supabase first");
+    return;
+  }
+  const submit = els.authForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  const { error } = await db.auth.signInWithPassword({
+    email: els.emailInput.value.trim(),
+    password: els.passwordInput.value,
+  });
+  submit.disabled = false;
+  if (error) {
+    showToast(error.message);
+    return;
+  }
+  els.authForm.reset();
+  els.authDialog.close();
+  showToast("Signed in");
+}
+
+function toggleEditMode() {
+  if (!db) {
+    showToast("Configure Supabase first");
+    return;
+  }
+  if (!state.user) {
+    els.authDialog.showModal();
+    return;
+  }
+  state.editMode = !state.editMode;
+  els.editPanel.hidden = !state.editMode;
+  els.addTemplate.hidden = !state.editMode;
+  els.editToggle.textContent = state.editMode ? "Done Editing" : "Edit Mode";
+  if (!state.editMode) clearForm();
+  renderResults();
+}
+
+function closeEditMode() {
+  state.editMode = false;
+  els.editPanel.hidden = true;
+  els.addTemplate.hidden = true;
+  els.editToggle.textContent = "Edit Mode";
+  clearForm();
+  renderResults();
 }
 
 function handleListClick(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
-
   const id = Number(button.closest("[data-id]")?.dataset.id);
-  const action = button.dataset.action;
-
-  if (action === "copy") copyTemplate(id);
-  if (action === "tag") setActiveTag(button.dataset.tag);
-  if (action === "edit") editTemplate(id);
-  if (action === "delete") deleteTemplate(id);
+  if (button.dataset.action === "copy") copyTemplate(id);
+  if (button.dataset.action === "tag") setActiveTag(button.dataset.tag);
+  if (button.dataset.action === "edit") editTemplate(id);
+  if (button.dataset.action === "delete") deleteTemplate(id);
 }
 
 function render() {
+  renderAuth();
   renderFilters();
   renderResults();
   renderRecent();
 }
 
+function renderAuth() {
+  els.authButton.textContent = state.user ? "Sign Out" : "Admin Sign In";
+  els.authButton.title = state.user?.email || "Sign in to manage templates";
+}
+
 function renderResults() {
   const results = getFilteredTemplates();
-  els.resultCount.textContent = `${results.length} template${results.length === 1 ? "" : "s"}`;
-  renderTemplateList(els.templateList, results, { editable: state.editMode });
-  els.emptyState.hidden = results.length > 0;
+  els.resultCount.textContent = state.loading
+    ? "Loading…"
+    : `${results.length} template${results.length === 1 ? "" : "s"}`;
+  renderTemplateList(els.templateList, results, state.editMode);
+  els.emptyState.hidden = state.loading || results.length > 0;
   renderFilters();
 }
 
@@ -155,15 +241,13 @@ function renderRecent() {
   const recent = state.recentIds
     .map((id) => state.templates.find((template) => template.id === id))
     .filter(Boolean);
-
   els.recentSection.hidden = recent.length === 0;
-  renderTemplateList(els.recentList, recent, { editable: false });
+  renderTemplateList(els.recentList, recent, false);
 }
 
 function renderFilters() {
   els.activeFilters.textContent = "";
   if (!state.activeTag) return;
-
   const pill = document.createElement("button");
   pill.className = "filter-pill";
   pill.type = "button";
@@ -172,14 +256,10 @@ function renderFilters() {
   els.activeFilters.append(pill);
 }
 
-function renderTemplateList(container, templates, options) {
+function renderTemplateList(container, templates, editable) {
   container.textContent = "";
   const fragment = document.createDocumentFragment();
-
-  for (const template of templates) {
-    fragment.append(createTemplateCard(template, options.editable));
-  }
-
+  templates.forEach((template) => fragment.append(createTemplateCard(template, editable)));
   container.append(fragment);
 }
 
@@ -187,39 +267,28 @@ function createTemplateCard(template, editable) {
   const card = document.createElement("article");
   card.className = "template-card";
   card.dataset.id = String(template.id);
-
   const main = document.createElement("div");
   main.className = "template-main";
-
   const title = document.createElement("div");
   title.className = "template-title";
   title.textContent = template.title;
-
   const tags = document.createElement("div");
   tags.className = "tags";
-  for (const tagText of template.tags) {
-    const tag = document.createElement("button");
-    tag.className = "tag";
-    tag.type = "button";
-    tag.dataset.action = "tag";
+  template.tags.forEach((tagText) => {
+    const tag = makeActionButton(tagText, "tag", "tag");
     tag.dataset.tag = tagText;
-    tag.textContent = tagText;
     tags.append(tag);
-  }
-
+  });
   const preview = document.createElement("p");
   preview.className = "preview";
   preview.textContent = template.content;
-
   const actions = document.createElement("div");
   actions.className = "card-actions";
   actions.append(makeActionButton("Copy", "copy", "primary-button"));
-
   if (editable) {
     actions.append(makeActionButton("Edit", "edit", "secondary-button"));
     actions.append(makeActionButton("Delete", "delete", "danger-button"));
   }
-
   main.append(title, tags, preview);
   card.append(main, actions);
   return card;
@@ -235,82 +304,35 @@ function makeActionButton(label, action, className) {
 }
 
 function getFilteredTemplates() {
-  const query = state.query;
-  const tag = state.activeTag;
-
-  if (!query && !tag) return state.templates;
-
+  if (!state.query && !state.activeTag) return state.templates;
   return state.templates.filter((template) => {
-    const tagMatch = !tag || template.tags.includes(tag);
-    if (!tagMatch) return false;
-    if (!query) return true;
-    return template.searchText.includes(query);
+    if (state.activeTag && !template.tags.includes(state.activeTag)) return false;
+    return !state.query || template.searchText.includes(state.query);
   });
 }
 
-async function copyTemplate(id) {
-  const template = state.templates.find((item) => item.id === id);
-  if (!template) return;
-
-  try {
-    await copyText(template.content);
-    rememberTemplate(id);
-    showToast("Copied ✅");
-  } catch (error) {
-    showToast("Copy failed");
-  }
-}
-
-async function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.append(textarea);
-  textarea.select();
-  document.execCommand("copy");
-  textarea.remove();
-}
-
-function rememberTemplate(id) {
-  state.recentIds = [id, ...state.recentIds.filter((recentId) => recentId !== id)].slice(0, MAX_RECENT);
-  saveJson(RECENT_KEY, state.recentIds);
-  renderRecent();
-}
-
-function setActiveTag(tag) {
-  state.activeTag = tag;
-  renderResults();
-  els.search.focus();
-}
-
-function saveTemplateFromForm() {
+async function saveTemplateFromForm(event) {
+  event.preventDefault();
+  if (!state.user) return showToast("Sign in required");
   const id = Number(els.templateId.value);
-  const title = els.titleInput.value.trim();
-  const tags = els.tagsInput.value
-    .split(",")
-    .map((tag) => tag.trim().toLowerCase())
-    .filter(Boolean);
-  const content = els.contentInput.value.trim();
+  const payload = {
+    title: els.titleInput.value.trim(),
+    tags: [...new Set(els.tagsInput.value.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean))],
+    content: els.contentInput.value.trim(),
+  };
+  const submit = els.templateForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  const query = id
+    ? db.from("faq_templates").update(payload).eq("id", id).select().single()
+    : db.from("faq_templates").insert(payload).select().single();
+  const { data, error } = await query;
+  submit.disabled = false;
+  if (error) return showToast(error.message);
 
-  if (!title || !content) return;
-
-  if (id) {
-    state.templates = state.templates.map((template) =>
-      template.id === id ? normalizeTemplate({ id, title, tags, content }) : template
-    );
-  } else {
-    const nextId = Math.max(0, ...state.templates.map((template) => template.id)) + 1;
-    state.templates = [normalizeTemplate({ id: nextId, title, tags, content }), ...state.templates];
-  }
-
-  persistTemplates();
+  const saved = normalizeTemplate(data);
+  state.templates = id
+    ? state.templates.map((item) => (item.id === id ? saved : item))
+    : [saved, ...state.templates];
   clearForm();
   render();
   showToast("Saved");
@@ -319,7 +341,6 @@ function saveTemplateFromForm() {
 function editTemplate(id) {
   const template = state.templates.find((item) => item.id === id);
   if (!template) return;
-
   els.templateId.value = template.id;
   els.titleInput.value = template.title;
   els.tagsInput.value = template.tags.join(", ");
@@ -327,20 +348,49 @@ function editTemplate(id) {
   els.titleInput.focus();
 }
 
-function deleteTemplate(id) {
+async function deleteTemplate(id) {
   const template = state.templates.find((item) => item.id === id);
-  if (!template) return;
-
-  const confirmed = window.confirm(`Delete "${template.title}"?`);
-  if (!confirmed) return;
-
+  if (!template || !window.confirm(`Delete "${template.title}"?`)) return;
+  const { error } = await db.from("faq_templates").delete().eq("id", id);
+  if (error) return showToast(error.message);
   state.templates = state.templates.filter((item) => item.id !== id);
   state.recentIds = state.recentIds.filter((recentId) => recentId !== id);
-  persistTemplates();
   saveJson(RECENT_KEY, state.recentIds);
   clearForm();
   render();
   showToast("Deleted");
+}
+
+async function copyTemplate(id) {
+  const template = state.templates.find((item) => item.id === id);
+  if (!template) return;
+  try {
+    await copyText(template.content);
+    state.recentIds = [id, ...state.recentIds.filter((recentId) => recentId !== id)].slice(0, MAX_RECENT);
+    saveJson(RECENT_KEY, state.recentIds);
+    renderRecent();
+    showToast("Copied ✅");
+  } catch (_error) {
+    showToast("Copy failed");
+  }
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.cssText = "position:fixed;opacity:0";
+  document.body.append(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  textarea.remove();
+}
+
+function setActiveTag(tag) {
+  state.activeTag = tag;
+  renderResults();
+  els.search.focus();
 }
 
 function clearForm() {
@@ -348,18 +398,11 @@ function clearForm() {
   els.templateId.value = "";
 }
 
-function persistTemplates() {
-  saveJson(
-    STORAGE_KEY,
-    getSerializableTemplates()
-  );
-}
-
 async function copyTemplatesJson() {
   try {
     await copyText(`${JSON.stringify(getSerializableTemplates(), null, 2)}\n`);
     showToast("JSON copied");
-  } catch (error) {
+  } catch (_error) {
     showToast("Copy failed");
   }
 }
@@ -374,14 +417,11 @@ function normalizeTemplates(templates) {
 
 function normalizeTemplate(template) {
   const normalized = {
-    id: Number(template.id) || Date.now(),
+    id: Number(template.id),
     title: String(template.title || "").trim(),
-    tags: Array.isArray(template.tags)
-      ? template.tags.map((tag) => String(tag).trim().toLowerCase()).filter(Boolean)
-      : [],
+    tags: Array.isArray(template.tags) ? template.tags.map((tag) => String(tag).trim().toLowerCase()).filter(Boolean) : [],
     content: String(template.content || "").trim(),
   };
-
   normalized.searchText = [normalized.title, normalized.tags.join(" "), normalized.content].join(" ").toLowerCase();
   return normalized;
 }
@@ -395,7 +435,7 @@ function readJson(key, fallback) {
   try {
     const value = localStorage.getItem(key);
     return value ? JSON.parse(value) : fallback;
-  } catch (error) {
+  } catch (_error) {
     return fallback;
   }
 }
@@ -409,7 +449,5 @@ function showToast(message) {
   window.clearTimeout(toastTimer);
   els.toast.textContent = message;
   els.toast.classList.add("show");
-  toastTimer = window.setTimeout(() => {
-    els.toast.classList.remove("show");
-  }, 1300);
+  toastTimer = window.setTimeout(() => els.toast.classList.remove("show"), 2500);
 }

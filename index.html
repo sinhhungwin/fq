@@ -16,6 +16,7 @@
         </div>
         <div class="actions">
           <button id="themeToggle" class="icon-button" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+          <button id="authButton" class="secondary-button" type="button">Admin Sign In</button>
           <button id="editToggle" class="secondary-button" type="button">Edit Mode</button>
         </div>
       </header>
@@ -76,6 +77,27 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+    <dialog id="authDialog" class="auth-dialog">
+      <form id="authForm">
+        <h2>Admin sign in</h2>
+        <p>Sign in with the account created in Supabase.</p>
+        <label>
+          Email
+          <input id="emailInput" type="email" autocomplete="username" required>
+        </label>
+        <label>
+          Password
+          <input id="passwordInput" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="form-actions">
+          <button id="cancelAuth" class="secondary-button" type="button">Cancel</button>
+          <button class="primary-button" type="submit">Sign In</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="config.js" defer></script>
     <script src="app.js" defer></script>
   </body>
 </html>
