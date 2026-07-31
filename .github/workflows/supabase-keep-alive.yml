@@ -1,0 +1,47 @@
+name: Supabase Keep Alive
+
+on:
+  schedule:
+    # Chạy lúc 09:17 sáng hằng ngày theo giờ Việt Nam
+    # GitHub Actions sử dụng UTC nên 02:17 UTC = 09:17 Việt Nam
+    - cron: "17 2 * * *"
+
+  # Cho phép chạy thủ công để kiểm tra
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Update Supabase heartbeat
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+
+          response_code=$(curl \
+            --silent \
+            --show-error \
+            --output response.txt \
+            --write-out "%{http_code}" \
+            --request PATCH \
+            "${SUPABASE_URL}/rest/v1/heartbeat?id=eq.1" \
+            --header "apikey: ${SUPABASE_ANON_KEY}" \
+            --header "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            --header "Content-Type: application/json" \
+            --header "Prefer: return=minimal" \
+            --data "{\"last_active_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}")
+
+          if [ "$response_code" -lt 200 ] || [ "$response_code" -ge 300 ]; then
+            echo "Supabase heartbeat failed with HTTP $response_code"
+            cat response.txt
+            exit 1
+          fi
+
+          echo "Supabase heartbeat succeeded with HTTP $response_code"
