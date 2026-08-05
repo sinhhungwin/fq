@@ -1,0 +1,15 @@
+import { lensStockApi as A } from "./lens-stock.js";if(!A)throw new Error("Không thể tải Lens Stock API");const logger=globalThis.console||{log:globalThis.print,error:globalThis.print};let passed=0,failed=0;function test(name,fn){try{fn();passed++;logger.log(`✅ ${name}`);}catch(e){failed++;logger.error(`❌ ${name}: ${e.message}`);}}function equal(actual,expected){if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`nhận ${JSON.stringify(actual)}, cần ${JSON.stringify(expected)}`);}const rangeOption={sphMinSteps:-32,sphMaxSteps:24,cylMinSteps:-8,cylMaxSteps:0};
+test("1. Parse SPH ngược thứ tự",()=>equal(A.extractDiopterRange("SPH: +6.00 -8.00 CYL: 0","SPH"),{minSteps:-32,maxSteps:24}));
+test("2. Parse CYL",()=>equal(A.extractDiopterRange("CYL: 0 -2.00","CYL"),{minSteps:-8,maxSteps:0}));
+test("3. Parse CYL âm cao",()=>equal(A.extractDiopterRange("CYL: -2.25 -4.00","CYL"),{minSteps:-16,maxSteps:-9}));
+test("4. Một giá trị CYL",()=>equal(A.extractDiopterRange("CYL: 0","CYL"),{minSteps:0,maxSteps:0}));
+test("5. Kiểm tra hợp lệ",()=>equal(A.checkEyeAgainstSelectedOption(-8,-4,rangeOption).valid,true));
+test("6. CYL ngoài khoảng",()=>equal(A.checkEyeAgainstSelectedOption(-8,-9,rangeOption).valid,false));
+test("7. Không tự chuyển option",()=>{const selected=A.checkEyeAgainstSelectedOption(-8,-10,rangeOption);equal(selected.valid,false);});
+test("8. Hai dòng cùng tên là hai option",()=>{const rows=[["Hãng","Mã"],["rocky","Bluecut 1.56 ASP SPH: +6.00 -8.00 CYL: 0 -2.00"],["rocky","Bluecut 1.56 ASP SPH: 0 -6.00 CYL: -2.25 -4.00"]];equal(A.createLensOptionsFromRows(rows,"x.csv").options.length,2);});
+test("9. -0.25 cảnh báo",()=>equal(A.getSpecialQuarterWarnings({odSph:-1}).length,1));
+test("10. +0.25 cảnh báo",()=>equal(A.getSpecialQuarterWarnings({odSph:1}).length,1));
+test("11. 0.00 không cảnh báo",()=>equal(A.getSpecialQuarterWarnings({odSph:0}).length,0));
+test("12. Exact duplicate",()=>{const base={brand:"Rocky",originalCode:"A",sphMinSteps:0,sphMaxSteps:1,cylMinSteps:0,cylMaxSteps:0,color:"",orderName:""};equal(A.deduplicateExactOptions([{...base,id:"1"},{...base,id:"2"},{...base,id:"3",sphMaxSteps:2}]).length,2);});
+test("13. CSV giữ dấu phẩy trong ngoặc kép",()=>equal(A.parseCsv('a,b\nfoo,"1,500,000"')[1][1],"1,500,000"));
+logger.log(`\nKết quả: ${passed}/13 test đạt, ${failed} test lỗi.`);if(failed)throw new Error(`${failed} test lỗi`);

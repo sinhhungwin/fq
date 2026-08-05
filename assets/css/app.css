@@ -51,7 +51,7 @@ button, input, textarea { letter-spacing: 0; }
   border-right: 0;
   background: var(--app-sidebar);
   color: var(--app-sidebar-text);
-  z-index: 1040;
+  z-index: var(--bs-offcanvas-zindex, 1045);
 }
 
 .sidebar-inner {

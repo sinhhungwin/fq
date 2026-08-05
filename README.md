@@ -1,6 +1,6 @@
 # Shop Helper
 
-Shop Helper is a modular static web application for daily shop operations. The first module is the existing FAQ template library; additional tools can be added without mixing their state, events, markup, or styles with the application shell.
+Shop Helper is a modular static web application for daily shop operations. Each tool is isolated so new capabilities can be added without mixing state, events, markup, or styles with the application shell.
 
 ## Current features
 
@@ -10,6 +10,8 @@ Shop Helper is a modular static web application for daily shop operations. The f
 - FAQ search across title, tags, and content.
 - Tag filters, recently copied templates, clipboard shortcuts, and JSON export.
 - Authenticated FAQ create, update, and delete operations.
+- Lens stock range checking from CSV data for separate OD/OS prescriptions.
+- Searchable lens options, SPH/CYL wheel pickers, range warnings, and source details.
 - Supabase Row Level Security for public reads and authenticated writes.
 
 ## Technology
@@ -40,9 +42,14 @@ All libraries are loaded from a CDN. The project has no package installation or 
 │           ├── storage.js     # Local storage helpers
 │           └── ui.js          # Theme, toast, and Bootstrap setup
 ├── modules/
-│   └── faq/
+│   ├── faq/
 │       ├── faq.js             # FAQ state, view, events, and data access
 │       └── faq.css            # Styles scoped to the FAQ module
+│   └── lens-stock/
+│       ├── data/              # CSV sources and data manifest
+│       ├── lens-stock.js      # Lens parsing, stock rules, and module UI
+│       ├── lens-stock.css     # Styles scoped to the lens stock module
+│       └── tests.js           # Business-rule tests
 ├── supabase/
 │   ├── schema.sql
 │   └── seed.sql
