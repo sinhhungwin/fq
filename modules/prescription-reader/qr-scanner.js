@@ -10,7 +10,7 @@ export function createQrScanner({ readerId, onResult, onError }) {
       running = true;
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: calculateQrBox, aspectRatio: 1 },
+        { fps: 10, qrbox: calculateQrBox },
         async (text) => {
           if (!running) return;
           await stop();

@@ -45,6 +45,7 @@ export function createPrescriptionReaderModule({ ui }) {
     root.querySelector("#add-wheel").addEventListener("scroll", handleAddScroll, { passive: true });
     root.querySelector("#add-wheel").addEventListener("keydown", handleAddKeydown);
     root.querySelector("#qr-file-input").addEventListener("change", handleFileUpload);
+    root.querySelector("#qr-camera-input").addEventListener("change", handleFileUpload);
   }
 
   async function handleClick(event) {
@@ -54,6 +55,7 @@ export function createPrescriptionReaderModule({ ui }) {
     if (action === "scan") return openScanner(null);
     if (action === "rescan") return openScanner(button.dataset.eye);
     if (action === "camera") return startCamera(button);
+    if (action === "capture") return root.querySelector("#qr-camera-input").click();
     if (action === "upload") return root.querySelector("#qr-file-input").click();
     if (action === "cancel") return closeScanner();
     if (action === "reset") return resetPrescription();
@@ -62,7 +64,7 @@ export function createPrescriptionReaderModule({ ui }) {
 
   function openScanner(eye) {
     replacementEye = eye || null;
-    setScannerMessage("Đưa mã QR vào giữa khung hình hoặc chọn ảnh từ điện thoại.");
+    setScannerMessage("Đưa mã QR vào giữa khung hình, chụp ảnh hoặc chọn ảnh từ điện thoại.");
     root.querySelector("#scanner-overlay").hidden = false;
     document.body.classList.add("prescription-scanner-open");
     root.querySelector('[data-action="camera"]').focus();
@@ -270,7 +272,7 @@ function getMarkup() {
         <button class="btn save-button" data-action="export" type="button"><i class="bi bi-download"></i> Lưu đơn kính</button>
       </section>
       <div id="scanner-overlay" class="scanner-overlay" hidden>
-        <section class="scanner-dialog" role="dialog" aria-modal="true" aria-labelledby="scanner-title"><div class="scanner-header"><div><span class="reader-kicker">QR scanner</span><h3 id="scanner-title">Quét mã đơn kính</h3></div><button class="btn scanner-close" data-action="cancel" type="button" aria-label="Đóng"><i class="bi bi-x-lg"></i></button></div><div id="prescription-qr-reader" class="camera-reader"></div><p id="scanner-message" class="scanner-message" aria-live="polite"></p><div class="scanner-actions"><button class="btn camera-button" data-action="camera" type="button"><i class="bi bi-camera"></i> Mở camera</button><button class="btn upload-button" data-action="upload" type="button"><i class="bi bi-image"></i> Tải ảnh QR</button><button class="btn cancel-button" data-action="cancel" type="button">Hủy</button></div><input id="qr-file-input" type="file" accept="image/*" hidden></section>
+        <section class="scanner-dialog" role="dialog" aria-modal="true" aria-labelledby="scanner-title"><div class="scanner-header"><div><span class="reader-kicker">QR scanner</span><h3 id="scanner-title">Quét mã đơn kính</h3></div><button class="btn scanner-close" data-action="cancel" type="button" aria-label="Đóng"><i class="bi bi-x-lg"></i></button></div><div id="prescription-qr-reader" class="camera-reader"></div><p id="scanner-message" class="scanner-message" aria-live="polite"></p><div class="scanner-actions"><button class="btn camera-button" data-action="camera" type="button"><i class="bi bi-qr-code-scan"></i> Quét trực tiếp</button><button class="btn capture-button" data-action="capture" type="button"><i class="bi bi-camera"></i> Chụp ảnh</button><button class="btn upload-button" data-action="upload" type="button"><i class="bi bi-image"></i> Tải ảnh QR</button><button class="btn cancel-button" data-action="cancel" type="button">Hủy</button></div><input id="qr-camera-input" type="file" accept="image/*" capture="environment" hidden><input id="qr-file-input" type="file" accept="image/*" hidden></section>
       </div>
     </section>`;
 }

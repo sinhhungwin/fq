@@ -6,3 +6,21 @@
 @media(max-width:619.98px){.reader-heading{align-items:center}.reader-reset{width:42px;padding:0;font-size:0}.reader-reset i{font-size:1rem}.reader-panel{padding:17px}.add-panel{grid-template-columns:1fr 145px;gap:12px}.prescription-card{padding:20px 15px}.prescription-card th,.prescription-card td{padding:12px 5px}.prescription-card td{font-size:.94rem}}
 @media(max-width:380px){.add-panel{display:block}.add-panel .panel-title{margin-bottom:14px}.add-wheel-wrap{width:150px;margin:auto}.scanner-actions{grid-template-columns:1fr}.cancel-button{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){.add-wheel{scroll-behavior:auto}}
+
+/* Mobile scanner layout and capture controls. */
+.scanner-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.capture-button,.upload-button{border:1px solid var(--rx-line);background:var(--rx-soft);color:var(--rx-ink);font-weight:700}
+@media(max-width:619.98px){
+  .prescription-reader{display:block;min-width:0}
+  .add-panel{grid-template-columns:minmax(0,1fr) 145px}
+  .scanner-overlay{align-items:end;padding:0}
+  .scanner-dialog{width:100%;max-height:100dvh;border-radius:18px 18px 0 0;padding:16px}
+  .camera-reader{min-height:220px;max-height:42dvh}
+  .scanner-actions{grid-template-columns:1fr 1fr}
+  .camera-button,.cancel-button{grid-column:1/-1}
+}
+@media(max-width:380px){
+  .scanner-actions{grid-template-columns:1fr}
+  .camera-button,.cancel-button{grid-column:auto}
+  .camera-reader{min-height:190px}
+}
