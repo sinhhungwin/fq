@@ -12,6 +12,7 @@ Shop Helper is a modular static web application for daily shop operations. Each 
 - Authenticated FAQ create, update, and delete operations.
 - Lens stock range checking from CSV data for separate OD/OS prescriptions.
 - Searchable lens options, SPH/CYL wheel pickers, range warnings, and source details.
+- QR prescription reading from camera or image, automatic OD/OS detection, manual ADD selection, and PNG export.
 - Supabase Row Level Security for public reads and authenticated writes.
 
 ## Technology
@@ -50,6 +51,11 @@ All libraries are loaded from a CDN. The project has no package installation or 
 │       ├── lens-stock.js      # Lens parsing, stock rules, and module UI
 │       ├── lens-stock.css     # Styles scoped to the lens stock module
 │       └── tests.js           # Business-rule tests
+│   └── prescription-reader/
+│       ├── prescription-reader.js  # Module state, UI, ADD selector, and PNG export
+│       ├── qr-parser.js             # Robust prescription parsing and eye detection
+│       ├── qr-scanner.js            # Camera and image scanning lifecycle
+│       └── tests.html               # Browser parser tests
 ├── supabase/
 │   ├── schema.sql
 │   └── seed.sql

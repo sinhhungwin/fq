@@ -2,6 +2,7 @@ import { createUi } from "./core/ui.js";
 import { createAuth } from "./core/auth.js";
 import { createFaqModule } from "../../modules/faq/faq.js";
 import { createLensStockModule } from "../../modules/lens-stock/lens-stock.js";
+import { createPrescriptionReaderModule } from "../../modules/prescription-reader/prescription-reader.js";
 
 const modules = [
   {
@@ -13,6 +14,11 @@ const modules = [
     id: "lens-stock",
     title: "Lens Stock Checker",
     create: createLensStockModule,
+  },
+  {
+    id: "prescription-reader",
+    title: "Đọc đơn kính",
+    create: createPrescriptionReaderModule,
   },
 ];
 
@@ -30,7 +36,7 @@ $(async function () {
     const definition = modules.find((item) => item.id === moduleId) || modules[0];
     const sidebar = bootstrap.Offcanvas.getInstance(document.querySelector("#appSidebar"));
     sidebar?.hide();
-    activeModule?.unmount?.();
+    await activeModule?.unmount?.();
     $(".module-link").removeClass("active").filter(`[data-module="${definition.id}"]`).addClass("active");
     $("#pageTitle").text(definition.title);
     activeModule = definition.create(context);
