@@ -9,3 +9,5 @@
 [data-bs-theme="dark"] .lens-stock-module .option:hover,[data-bs-theme="dark"] .lens-stock-module .option.active{background:#29343d}
 [data-bs-theme="dark"] .lens-stock-module .selected-card{background:#1d3444}
 [data-bs-theme="dark"] .lens-stock-module .wheel{background:linear-gradient(to bottom,#25292e 0 49px,#1d2024 49px 103px,#25292e 103px)}
+.lens-stock-module .lens-price,.lens-stock-module .result-price{font-size:1.08rem;font-weight:800;color:var(--green)}
+.lens-stock-module .price-detail{font-size:.9rem;color:var(--muted)}
